@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AM store — نظام المحاسبة والمخزون</title>
+  <link rel="manifest" href="./manifest.json" />
+  <meta name="theme-color" content="#1A1A1A" />
+  <style>
+    :root {
+      --bg: #f6f7f9;
+      --card: #ffffff;
+      --ink: #1A1A1A;
+      --muted: #6b7280;
+      --pink: #E87A90;
+      --pink-soft: #fdecef;
+      --border: #e5e7eb;
+      --ok: #15803d;
+      --warn: #b45309;
+      --bad: #b91c1c;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--ink); }
+    header {
+      background: var(--ink); color: #fff; padding: 14px 18px;
+      display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between;
+      position: sticky; top: 0; z-index: 20; border-bottom: 3px solid var(--pink);
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand-badge {
+      width: 40px; height: 40px; border-radius: 10px; background: var(--pink); color: var(--ink);
+      display: grid; place-items: center; font-weight: 800; overflow: hidden;
+    }
+    .brand-badge img { width: 100%; height: 100%; object-fit: cover; }
+    .save-pill { font-size: 12px; background: rgba(255,255,255,.12); padding: 5px 10px; border-radius: 999px; }
+    nav {
+      display: flex; gap: 6px; overflow-x: auto; padding: 10px 14px; background: #fff; border-bottom: 1px solid var(--border);
+    }
+    nav button {
+      border: 1px solid var(--border); background: #fff; color: var(--ink);
+      padding: 8px 12px; border-radius: 10px; cursor: pointer; white-space: nowrap; font-weight: 600;
+    }
+    nav button.active { background: var(--ink); color: #fff; border-color: var(--ink); }
+    main { max-width: 1200px; margin: 16px auto; padding: 0 14px 40px; }
+    .section { display: none; }
+    .section.active { display: block; }
+    .grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 14px; margin-bottom: 14px; }
+    .kpi-label { font-size: 12px; color: var(--muted); }
+    .kpi-val { font-size: 22px; font-weight: 800; margin-top: 4px; }
+    h2, h3 { margin: 0 0 10px; }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    input, select, textarea {
+      border: 1px solid var(--border); border-radius: 10px; padding: 9px 11px;
+      background: #fff; color: var(--ink); font-size: 14px; min-width: 120px;
+    }
+    button.btn {
+      border: none; border-radius: 10px; padding: 9px 14px; font-weight: 700; cursor: pointer;
+      background: var(--ink); color: #fff;
+    }
+    button.btn.pink { background: var(--pink); color: var(--ink); }
+    button.btn.ghost { background: #f3f4f6; color: var(--ink); border: 1px solid var(--border); }
+    button.btn.bad { background: var(--bad); color: #fff; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { border-bottom: 1px solid var(--border); padding: 8px; text-align: right; vertical-align: middle; }
+    th { background: #fafafa; color: var(--muted); }
+    .thumb { width: 42px; height: 42px; border-radius: 8px; object-fit: cover; border: 1px solid var(--border); background: var(--pink-soft); }
+    .ai-box {
+      background: var(--pink-soft); border: 1px solid #f4b8c4; border-radius: 12px; padding: 10px 12px; margin-bottom: 12px;
+    }
+    .tag { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; background: #f3f4f6; }
+    @media print {
+      header, nav, .no-print, .ai-box { display: none !important; }
+      body { background: #fff; }
+      .card { border: none; box-shadow: none; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="brand-badge" id="headerLogo">AM</div>
+      <div>
+        <div id="headerTitle" style="font-weight:800;font-size:17px;">AM store</div>
+        <div style="font-size:11px;color:#f9a8d4;">نظام محاسبة ومخزون — العملة: شيقل (₪)</div>
+      </div>
+    </div>
+    <div class="row no-print">
+      <span class="save-pill" id="saveStatus">تم الحفظ تلقائيًا</span>
+      <button class="btn ghost" onclick="undo()">تراجع</button>
+      <button class="btn ghost" onclick="redo()">إعادة</button>
+      <button class="btn pink" onclick="window.print()">طباعة</button>
+    </div>
+  </header>
+
+  <nav id="tabs" class="no-print">
+    <button class="active" data-tab="dash">لوحة Power BI</button>
+    <button data-tab="warehouse">المستودع والمنتجات</button>
+    <button data-tab="invoices">الفواتير</button>
+    <button data-tab="cash">الصندوق</button>
+    <button data-tab="partners">الشركاء</button>
+    <button data-tab="vip">العملاء المميزون</button>
+    <button data-tab="ledger">القيود</button>
+    <button data-tab="settings">الإعدادات</button>
+  </nav>
+
+  <main>
+    <div class="ai-box no-print">
+      <div class="row">
+        <strong>إدخال ذكي / صوتي:</strong>
+        <input id="aiInput" style="flex:1;min-width:200px;" placeholder="مثال: بيع طقم أطفال بـ 85 شيقل خصم 5 أو إيداع شريك 500 شيقل" />
+        <button class="btn pink" onclick="startVoice()">🎤 صوت</button>
+        <button class="btn" onclick="runAI()">تنفيذ</button>
+      </div>
+      <div id="aiPreview" style="font-size:12px;color:#4b5563;margin-top:6px;"></div>
+    </div>
+
+    <!-- Dashboard -->
+    <section id="dash" class="section active">
+      <div class="card no-print">
+        <div class="row">
+          <label>من: <input type="date" id="fFrom" onchange="render()" /></label>
+          <label>إلى: <input type="date" id="fTo" onchange="render()" /></label>
+          <select id="fCat" onchange="render()">
+            <option value="">كل الأقسام</option>
+            <option>ملابس أطفال</option>
+            <option>ملابس ستاتي</option>
+            <option>أحذية أطفال</option>
+            <option>أحذية وشباشب ستاتي</option>
+          </select>
+          <button class="btn ghost" onclick="clearFilters()">مسح الفلاتر</button>
+        </div>
+      </div>
+      <div class="grid" id="kpis"></div>
+      <div class="card">
+        <h3>ملخص الأداء حسب القسم (اضغط للتصفية)</h3>
+        <div id="catBars" class="grid"></div>
+      </div>
+      <div class="card">
+        <h3>تفاصيل الحركات المفلترة</h3>
+        <div id="drillTable"></div>
+      </div>
+    </section>
+
+    <!-- Warehouse & Products -->
+    <section id="warehouse" class="section">
+      <div class="card">
+        <h3>إضافة / تعديل صنف في المستودع</h3>
+        <input type="hidden" id="pId" />
+        <div class="row">
+          <input id="pName" placeholder="اسم الصنف" required />
+          <select id="pCat">
+            <option>ملابس أطفال</option>
+            <option>ملابس ستاتي</option>
+            <option>أحذية أطفال</option>
+            <option>أحذية وشباشب ستاتي</option>
+          </select>
+          <input id="pColors" placeholder="الألوان (مثال: وردي، أسود)" />
+          <input id="pSizes" placeholder="المقاسات/النمر (مثال: 24-30)" />
+          <input id="pQty" type="number" min="0" placeholder="الكمية" />
+          <input id="pBuy" type="number" step="0.01" min="0" placeholder="سعر الشراء ₪" />
+          <input id="pSell" type="number" step="0.01" min="0" placeholder="سعر البيع ₪" />
+          <input id="pImgUrl" placeholder="رابط صورة (اختياري)" />
+          <input id="pImgFile" type="file" accept="image/*" />
+          <button class="btn pink" onclick="saveProduct()">حفظ الصنف</button>
+          <button class="btn ghost" onclick="resetProductForm()">جديد</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="row" style="justify-content:space-between;">
+          <h3>جرد المستودع والمنتجات</h3>
+          <button class="btn ghost no-print" onclick="exportCSV('products')">تصدير CSV</button>
+        </div>
+        <div style="overflow:auto;">
+          <table>
+            <thead>
+              <tr><th>صورة</th><th>الصنف</th><th>القسم</th><th>الألوان/المقاسات</th><th>الكمية</th><th>شراء</th><th>بيع</th><th>قيمة المخزون</th><th class="no-print">إجراء</th></tr>
+            </thead>
+            <tbody id="prodBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Invoices -->
+    <section id="invoices" class="section">
+      <div class="card">
+        <h3>إنشاء فاتورة جديدة</h3>
+        <div class="row">
+          <select id="invType">
+            <option value="sale">فاتورة بيع</option>
+            <option value="purchase">فاتورة شراء</option>
+          </select>
+          <input type="date" id="invDate" />
+          <input id="invCustomer" placeholder="اسم العميل / المورد" />
+          <input id="invPhone" placeholder="رقم الجوال" />
+          <input id="invDiscount" type="number" step="0.01" min="0" placeholder="خصم الفاتورة ₪" value="0" />
+        </div>
+        <div class="row" style="margin-top:10px;">
+          <select id="invProdSelect" style="flex:1;min-width:200px;"></select>
+          <input id="invQty" type="number" min="1" value="1" style="width:90px;" />
+          <input id="invPrice" type="number" step="0.01" placeholder="سعر القطعة ₪" style="width:130px;" />
+          <button class="btn ghost" onclick="addInvItem()">+ إضافة للفاتورة</button>
+        </div>
+        <div style="overflow:auto;margin-top:10px;">
+          <table>
+            <thead><tr><th>الصنف</th><th>الكمية</th><th>السعر</th><th>الإجمالي</th><th class="no-print">حذف</th></tr></thead>
+            <tbody id="invDraftBody"></tbody>
+          </table>
+        </div>
+        <div class="row" style="margin-top:10px;justify-content:space-between;">
+          <strong id="invTotalText">الإجمالي: 0.00 ₪</strong>
+          <button class="btn pink" onclick="commitInvoice()">حفظ وترحيل الفاتورة</button>
+        </div>
+      </div>
+      <div class="card">
+        <h3>سجل الفواتير</h3>
+        <div style="overflow:auto;">
+          <table>
+            <thead><tr><th>رقم</th><th>التاريخ</th><th>النوع</th><th>العميل/المورد</th><th>الخصم</th><th>الصافي</th></tr></thead>
+            <tbody id="invHistoryBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Cash -->
+    <section id="cash" class="section">
+      <div class="card">
+        <h3>رصيد الصندوق الحالي: <span id="cashBalance">0.00 ₪</span></h3>
+        <div class="row">
+          <select id="cashType">
+            <option value="in">سند قبض (+)</option>
+            <option value="out">سند صرف (-)</option>
+          </select>
+          <input type="date" id="cashDate" />
+          <input id="cashAmount" type="number" step="0.01" min="0" placeholder="المبلغ ₪" />
+          <input id="cashNote" placeholder="البيان / السبب" style="flex:1;" />
+          <button class="btn pink" onclick="addCashTx()">تسجيل حركة</button>
+        </div>
+      </div>
+      <div class="card">
+        <h3>حركات الصندوق</h3>
+        <div style="overflow:auto;">
+          <table><thead><tr><th>التاريخ</th><th>النوع</th><th>المبلغ</th><th>البيان</th></tr></thead><tbody id="cashBody"></tbody></table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Partners -->
+    <section id="partners" class="section">
+      <div class="card">
+        <h3>إضافة / تعديل شريك</h3>
+        <input type="hidden" id="ptId" />
+        <div class="row">
+          <input id="ptName" placeholder="اسم الشريك" />
+          <input id="ptPhone" placeholder="رقم الجوال" />
+          <input id="ptShare" type="number" step="0.1" placeholder="نسبة الملكية %" />
+          <button class="btn pink" onclick="savePartner()">حفظ الشريك</button>
+        </div>
+      </div>
+      <div class="card">
+        <h3>حركة شريك (إيداع في الصندوق / سحب من الصندوق)</h3>
+        <div class="row">
+          <select id="ptTxPartner"></select>
+          <select id="ptTxType">
+            <option value="deposit">إيداع في الصندوق (+)</option>
+            <option value="withdraw">سحب من الصندوق (-)</option>
+          </select>
+          <input type="date" id="ptTxDate" />
+          <input id="ptTxAmount" type="number" step="0.01" min="0" placeholder="المبلغ ₪" />
+          <input id="ptTxNote" placeholder="ملاحظة" />
+          <button class="btn" onclick="addPartnerTx()">ترحيل</button>
+        </div>
+      </div>
+      <div class="card">
+        <h3>أرصدة وكشف حساب الشركاء</h3>
+        <div style="overflow:auto;">
+          <table>
+            <thead><tr><th>الشريك</th><th>الجوال</th><th>النسبة</th><th>إجمالي الدفع</th><th>إجمالي السحب</th><th>الصافي</th><th class="no-print">كشف/تعديل</th></tr></thead>
+            <tbody id="partnerBody"></tbody>
+          </table>
+        </div>
+        <div id="partnerStatement" style="margin-top:14px;"></div>
+      </div>
+    </section>
+
+    <!-- VIP Customers -->
+    <section id="vip" class="section">
+      <div class="card">
+        <h3>العملاء المميزون (تحليل المشتريات)</h3>
+        <div id="vipList"></div>
+      </div>
+    </section>
+
+    <!-- Ledger -->
+    <section id="ledger" class="section">
+      <div class="card">
+        <div class="row" style="justify-content:space-between;">
+          <h3>دفتر القيود</h3>
+          <button class="btn ghost no-print" onclick="exportCSV('ledger')">تصدير CSV</button>
+        </div>
+        <div style="overflow:auto;">
+          <table><thead><tr><th>التاريخ</th><th>النوع</th><th>البيان</th><th>مدين ₪</th><th>دائن ₪</th></tr></thead><tbody id="ledgerBody"></tbody></table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Settings -->
+    <section id="settings" class="section">
+      <div class="card">
